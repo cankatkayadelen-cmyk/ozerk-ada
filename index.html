@@ -7,9 +7,9 @@
 <title>Özerk Ada</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 6h26l-5 12-8 11-8-11z' fill='none' stroke='%23e0463c' stroke-width='3'/%3E%3C/svg%3E">
 <style id="kapi-stil">
-@font-face{font-family:"UB";src:url(v/4635078dca2962c02c3d.woff2) format("woff2");font-weight:200 900;font-display:swap}
-@font-face{font-family:"MC";src:url(v/9fa1bc3d95efdeb02f6a.woff2) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"EX";src:url(v/9231918be0dd638878fb.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"UB";src:url(v/d998131a147182f997cd.woff2) format("woff2");font-weight:200 900;font-display:swap}
+@font-face{font-family:"MC";src:url(v/7d4e6e1f5f7e062202da.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"EX";src:url(v/4242f12a9f35aeeb2afb.woff2) format("woff2");font-weight:400;font-display:swap}
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{min-height:100%}
 body{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;color:#1e2633;font:400 17px/1.5 "EX",sans-serif;
@@ -40,7 +40,7 @@ body{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-
 </main>
 <script>
 (function(){
-  var K={"s": "EcwEBj/CEjuh8MEwbQ10SQ==", "n": 600000, "p": "v/f1975dc87c273eb6bb6e.bin"},f=document.getElementById('f'),s=document.getElementById('s'),d=document.getElementById('d'),hata=document.getElementById('hata');
+  var K={"s": "w9HRpgtUpFIchFt7dbStGQ==", "n": 600000, "p": "v/b9f35c3117b1a9e092f8.bin"},f=document.getElementById('f'),s=document.getElementById('s'),d=document.getElementById('d'),hata=document.getElementById('hata');
   var key=null,harita={},bellek={},adresler=[];
   function ham(x){return Uint8Array.from(atob(x),function(c){return c.charCodeAt(0)})}
   function anahtar(sifre){
@@ -48,30 +48,32 @@ body{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-
       return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:ham(K.s),iterations:K.n},m,{name:'AES-GCM',length:256},false,['decrypt']);
     });
   }
-  function indir(yol,ilerleme){
+  // yüzde, haritadaki dosya boyutundan hesaplanır: content-length başlığına güvenilmez (sıkıştırılmış aktarımda yanlıştır)
+  function indir(yol,boyut,ilerleme){
     return fetch(yol).then(function(r){
       if(!r.ok)throw new Error('indirilemedi');
-      var toplam=+r.headers.get('content-length')||0;
-      if(!ilerleme||!toplam||!r.body)return r.arrayBuffer();
-      var okur=r.body.getReader(),veri=new Uint8Array(toplam),yer=0;
+      if(!ilerleme||!r.body)return r.arrayBuffer();
+      var okur=r.body.getReader(),parca=[],yer=0;
       return (function oku(){return okur.read().then(function(x){
-        if(x.done)return veri.buffer;
-        veri.set(x.value,yer);yer+=x.value.length;ilerleme(yer/toplam*.95);return oku();
+        if(x.done)return new Blob(parca).arrayBuffer();
+        parca.push(x.value);yer+=x.value.length;if(boyut)ilerleme(Math.min(1,yer/boyut)*.99);return oku();
       })})();
     });
   }
-  function coz(yol,ilerleme){
-    return indir(yol,ilerleme).then(function(b){
+  function coz(yol,boyut,ilerleme){
+    return indir(yol,boyut,ilerleme).then(function(b){
       return crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(b,0,12)},key,new Uint8Array(b,12));
     });
   }
+  var son={},dinle={};
   var KASA={
     has:function(p){return !!harita[p]},
     url:function(p,ilerleme){
       if(!harita[p])return Promise.reject(new Error('yok'));
-      if(!bellek[p])bellek[p]=coz(harita[p][0],ilerleme).then(function(b){
-        var u=URL.createObjectURL(new Blob([b],{type:harita[p][1]}));adresler.push(u);return u;
-      }).catch(function(e){delete bellek[p];throw e});
+      if(ilerleme){(dinle[p]=dinle[p]||[]).push(ilerleme);ilerleme(son[p]||0)}
+      if(!bellek[p])bellek[p]=coz(harita[p][0],harita[p][2],function(o){son[p]=o;(dinle[p]||[]).forEach(function(f){f(o)})}).then(function(b){
+        var u=URL.createObjectURL(new Blob([b],{type:harita[p][1]}));adresler.push(u);son[p]=1;dinle[p]=[];return u;
+      }).catch(function(e){delete bellek[p];delete son[p];dinle[p]=[];throw e});
       return bellek[p].then(function(u){if(ilerleme)ilerleme(1);return u});
     }
   };
